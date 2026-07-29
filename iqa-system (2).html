@@ -1,0 +1,1778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IQA — Incoming Quality Assurance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#ECEAE2;
+    --surface:#FFFFFF;
+    --ink:#182524;
+    --teal:#0F5C56;
+    --teal-dark:#0A3E3A;
+    --teal-tint:#E4EEEC;
+    --amber:#C07A1E;
+    --amber-tint:#FBF0DC;
+    --green:#1E7A4C;
+    --green-tint:#E4F2E9;
+    --red:#B23A2E;
+    --red-tint:#F8E7E4;
+    --line:#D9D6CB;
+    --muted:#6B7278;
+    --radius:3px;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans',sans-serif;font-size:14px;line-height:1.5;}
+  h1,h2,h3{font-family:'Space Grotesk',sans-serif;margin:0;letter-spacing:-0.01em;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  button{font-family:inherit;cursor:pointer;}
+  input,select,textarea{font-family:inherit;font-size:13px;}
+
+  /* corner bracket motif — echoes the dashed inspection-sheet border */
+  .bracket{position:relative;}
+  .bracket::before,.bracket::after{content:"";position:absolute;width:14px;height:14px;border-color:var(--teal);}
+  .bracket::before{top:-1px;left:-1px;border-top:2px dashed var(--teal);border-left:2px dashed var(--teal);}
+  .bracket::after{bottom:-1px;right:-1px;border-bottom:2px dashed var(--teal);border-right:2px dashed var(--teal);}
+
+  /* Top bar */
+  .topbar{background:var(--teal-dark);color:#fff;padding:14px 28px;display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:28px;}
+  .brand{display:flex;align-items:baseline;gap:10px;}
+  .brand h1{font-size:19px;color:#fff;}
+  .brand span{font-size:11px;color:#9FC7C0;text-transform:uppercase;letter-spacing:.08em;}
+  .nav{display:flex;gap:4px;}
+  .nav button{background:transparent;border:1px solid transparent;color:#CFE3E0;padding:7px 14px;border-radius:var(--radius);font-size:13px;font-weight:500;transition:all .15s;}
+  .nav button:hover{border-color:#2E6E68;}
+  .nav button.active{background:var(--teal);color:#fff;}
+  .whoami{display:flex;align-items:center;gap:6px;margin-left:auto;}
+  .whoami input{background:#0E4B45;border:1px solid #2E6E68;color:#fff;padding:6px 10px;border-radius:var(--radius);width:150px;}
+  .whoami input::placeholder{color:#8FB8B2;}
+  .whoami label{font-size:11px;color:#9FC7C0;}
+
+  .global-search{position:relative;flex:0 1 320px;min-width:190px;}
+  .global-search input{width:100%;padding:7px 14px;border-radius:20px;border:1px solid #2E6E68;background:#0E4B45;color:#fff;font-size:13px;}
+  .global-search input::placeholder{color:#8FB8B2;}
+  .global-search input:focus{outline:none;border-color:#5FB3AA;background:#0A3E3A;}
+  .search-results{position:absolute;top:calc(100% + 6px);left:0;right:0;background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 10px 28px rgba(0,0,0,.22);max-height:340px;overflow-y:auto;z-index:80;display:none;}
+  .sr-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--line);color:var(--ink);font-size:13px;}
+  .sr-item:last-child{border-bottom:none;}
+  .sr-item:hover{background:var(--teal-tint);}
+  .sr-main{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .sr-tag{font-size:10px;text-transform:uppercase;color:var(--muted);letter-spacing:.04em;flex:0 0 auto;margin-right:6px;}
+  .sr-empty{padding:14px;color:var(--muted);font-size:13px;text-align:center;}
+
+  .data-actions{display:flex;gap:8px;flex:0 0 auto;}
+  .btn.topbar-btn{background:transparent;border:1px solid #2E6E68;color:#CFE3E0;padding:7px 12px;font-size:12px;border-radius:20px;white-space:nowrap;}
+  .btn.topbar-btn:hover{background:#0E4B45;border-color:#5FB3AA;}
+
+  .dropdown{position:relative;display:inline-block;}
+  .dropdown-menu{position:absolute;top:calc(100% + 6px);right:0;background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 10px 28px rgba(0,0,0,.18);min-width:170px;z-index:60;display:none;overflow:hidden;}
+  .dropdown-menu button{display:block;width:100%;text-align:left;background:none;border:none;padding:9px 14px;font-size:13px;color:var(--ink);cursor:pointer;}
+  .dropdown-menu button:hover{background:var(--teal-tint);}
+  .dropdown-menu button.active-option{color:var(--teal);font-weight:600;}
+  .dropdown-menu .menu-divider{border-top:1px solid var(--line);margin:4px 0;}
+  .dropdown-menu button.danger-option{color:var(--red);}
+  .dropdown-menu button.danger-option:hover{background:var(--red-tint);}
+
+  main{max-width:1280px;margin:0 auto;padding:26px 28px 60px;}
+
+  /* Stat cards */
+  .stats{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:26px;}
+  .stats.stats-3{grid-template-columns:repeat(3,1fr);}
+  .stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 14px;cursor:pointer;transition:transform .12s, box-shadow .12s;}
+  .stat:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(15,92,86,.10);}
+  .stat.active{outline:2px solid var(--teal);}
+  .stat .num{font-family:'Space Grotesk',sans-serif;font-size:28px;font-weight:700;color:var(--teal-dark);}
+  .stat .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-top:2px;}
+  .stat.amber .num{color:var(--amber);}
+  .stat.green .num{color:var(--green);}
+  .stat.red .num{color:var(--red);}
+
+  section.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:20px;}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap;gap:10px;}
+  .panel-head h2{font-size:15px;}
+  .panel-body{padding:18px;}
+
+  .btn{border:1px solid var(--teal);background:var(--teal);color:#fff;padding:8px 16px;border-radius:var(--radius);font-size:13px;font-weight:500;transition:background .15s;}
+  .btn:hover{background:var(--teal-dark);}
+  .btn.secondary{background:transparent;color:var(--teal);}
+  .btn.secondary:hover{background:var(--teal-tint);}
+  .btn.ghost{border-color:var(--line);background:transparent;color:var(--ink);}
+  .btn.ghost:hover{background:var(--bg);}
+  .btn.danger{border-color:var(--red);background:transparent;color:var(--red);}
+  .btn.danger:hover{background:var(--red-tint);}
+  .btn:disabled{opacity:.45;cursor:not-allowed;}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap;}
+
+  table{width:100%;border-collapse:collapse;}
+  thead th{background:var(--teal);color:#fff;font-size:11px;text-transform:uppercase;letter-spacing:.04em;text-align:left;padding:9px 10px;font-weight:600;}
+  tbody td{padding:9px 10px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:middle;}
+  tbody tr{transition:background .12s;}
+  tbody tr.clickable{cursor:pointer;}
+  tbody tr.clickable:hover{background:var(--teal-tint);}
+  tbody tr.row-active{background:var(--teal-tint);box-shadow:inset 2px 0 0 var(--teal);}
+  tbody tr.row-known{background:#F2FAF6;box-shadow:inset 3px 0 0 var(--green);}
+  tbody tr.row-known:hover{background:var(--teal-tint);}
+  tbody tr.row-new{background:#FFF9EE;box-shadow:inset 3px 0 0 var(--amber);}
+  tbody tr.row-new:hover{background:var(--teal-tint);}
+  .tag-known,.tag-new{display:inline-block;font-size:9px;text-transform:uppercase;letter-spacing:.03em;padding:1px 7px;border-radius:10px;margin-left:6px;font-family:'IBM Plex Sans',sans-serif;font-weight:600;vertical-align:middle;}
+  .tag-known{background:var(--green-tint);color:var(--green);}
+  .tag-new{background:var(--amber-tint);color:var(--amber);}
+  tbody tr:last-child td{border-bottom:none;}
+
+  .badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;}
+  .badge.Pending{background:var(--bg);color:var(--muted);border:1px solid var(--line);}
+  .badge.Hold{background:var(--amber-tint);color:var(--amber);}
+  .badge.Completed{background:var(--green-tint);color:var(--green);}
+  .badge.OK{background:var(--green-tint);color:var(--green);}
+  .badge.NOK{background:var(--red-tint);color:var(--red);}
+
+  .empty{padding:40px 18px;text-align:center;color:var(--muted);}
+  .empty b{display:block;color:var(--ink);font-size:14px;margin-bottom:4px;}
+
+  .field-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+  .field{display:flex;flex-direction:column;gap:4px;}
+  .field label{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);}
+  .field input,.field select,.field textarea{padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;color:var(--ink);}
+  .field input:focus,.field select:focus,.field textarea:focus{outline:2px solid var(--teal);outline-offset:-1px;border-color:var(--teal);}
+  .field.span2{grid-column:span 2;}
+
+  .filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  .filters input,.filters select{padding:7px 10px;border:1px solid var(--line);border-radius:var(--radius);}
+
+  /* Inspection sheet */
+  .sheet-header{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;margin-bottom:18px;}
+  .sheet-cell{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 14px;border-bottom:1px solid var(--line);}
+  .sheet-cell:last-child{border-bottom:none;}
+  .sheet-cell .k{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);flex:0 0 auto;}
+  .sheet-cell .v{font-size:14px;font-weight:600;text-align:right;}
+  .sheet-cell input{border:none;background:transparent;font-size:14px;font-weight:600;text-align:right;width:auto;flex:1;padding:0;font-family:'IBM Plex Sans',sans-serif;color:var(--ink);}
+  .sheet-cell input:focus{outline:none;border-bottom:1px solid var(--teal);}
+
+  .char-table th, .char-table td{white-space:nowrap;}
+  .char-table td input, .char-table td select{width:100%;border:1px solid transparent;background:transparent;padding:4px 5px;border-radius:2px;font-size:13px;}
+  .char-table td input:focus, .char-table td select:focus{border-color:var(--teal);background:#fff;outline:none;}
+  .char-table td.sample input{font-family:'IBM Plex Mono',monospace;text-align:center;}
+  .char-table td.oos input{color:var(--red);font-weight:600;}
+  .lock-tag{font-size:10px;color:var(--muted);background:var(--bg);border-radius:20px;padding:2px 7px;margin-left:6px;}
+  .rm-row{background:transparent;border:none;color:var(--muted);font-size:15px;padding:2px 6px;}
+  .rm-row:hover{color:var(--red);}
+
+  .result-row{display:flex;align-items:center;gap:24px;padding:16px 18px;border-top:1px solid var(--line);flex-wrap:wrap;}
+  .radio-group{display:flex;gap:14px;}
+  .radio-opt{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;}
+  .radio-opt input{width:16px;height:16px;}
+
+  .grn-hint{font-size:12px;color:var(--muted);padding:8px 14px;background:var(--teal-tint);border-radius:var(--radius);margin-bottom:14px;}
+  .storage-banner{font-size:12.5px;color:var(--amber);background:var(--amber-tint);border:1px solid #E9CE9D;padding:10px 16px;border-radius:var(--radius);margin-bottom:20px;line-height:1.55;}
+  .storage-banner code{background:#00000010;padding:1px 5px;border-radius:3px;font-family:'IBM Plex Mono',monospace;font-size:11.5px;}
+  .grn-hint b{color:var(--teal-dark);}
+
+  .breadcrumb{font-size:12px;color:var(--muted);margin-bottom:12px;}
+  .breadcrumb button{background:none;border:none;color:var(--teal);font-size:12px;padding:0;text-decoration:underline;}
+
+  .report-meta{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;margin-bottom:16px;}
+  .report-meta div{display:flex;align-items:center;justify-content:space-between;gap:16px;background:transparent;border-radius:0;padding:10px 14px;border-bottom:1px solid var(--line);}
+  .report-meta div:last-child{border-bottom:none;}
+  .report-meta .k{font-size:11px;text-transform:uppercase;color:var(--muted);letter-spacing:.05em;}
+  .report-meta .v{font-weight:600;margin-top:0;text-align:right;}
+
+  /* Report drill-down: years / months */
+  .crumb-trail{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-bottom:14px;flex-wrap:wrap;}
+  .crumb-trail button{background:none;border:none;color:var(--teal);font-size:12px;padding:0;font-weight:600;cursor:pointer;}
+  .crumb-trail button:hover{text-decoration:underline;}
+  .crumb-trail .sep{color:var(--line);}
+  .crumb-trail .current{color:var(--ink);font-weight:600;}
+
+  .year-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+  .year-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px 18px;cursor:pointer;transition:transform .12s, box-shadow .12s;}
+  .year-card:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(15,92,86,.10);}
+  .year-card .yr{font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:700;color:var(--teal-dark);}
+  .year-card .yr-count{font-size:12px;color:var(--muted);margin-top:2px;}
+  .year-card .yr-split{display:flex;gap:10px;margin-top:12px;font-size:11px;}
+  .year-card .yr-split span{display:flex;align-items:center;gap:4px;}
+  .year-card .dot{width:7px;height:7px;border-radius:50%;display:inline-block;}
+  .year-card .dot.ok{background:var(--green);}
+  .year-card .dot.nok{background:var(--red);}
+
+  .month-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+  .month-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;cursor:pointer;transition:transform .12s, box-shadow .12s;}
+  .month-card:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(15,92,86,.10);}
+  .month-card.empty-month{cursor:default;opacity:.55;}
+  .month-card.empty-month:hover{transform:none;box-shadow:none;}
+  .month-card .mo{font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:600;}
+  .month-card .mo-count{font-size:20px;font-weight:700;color:var(--teal-dark);margin-top:6px;}
+  .month-card .mo-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);}
+
+  @media(max-width:900px){
+    .year-grid, .month-grid{grid-template-columns:repeat(2,1fr);}
+  }
+
+  @media(max-width:900px){
+    .stats{grid-template-columns:repeat(3,1fr);}
+    .field-grid{grid-template-columns:repeat(2,1fr);}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <h1>IQA</h1>
+    <span>Incoming Quality Assurance</span>
+  </div>
+  <div class="nav" id="nav">
+    <button data-view="dashboard" class="active">Dashboard</button>
+    <button data-view="grn">GRN Queue</button>
+    <button data-view="reports">Report</button>
+  </div>
+  <div class="global-search">
+    <input type="text" id="globalSearch" placeholder="Search part no, GRN/IR no, inspector…" autocomplete="off">
+    <div id="globalSearchResults" class="search-results"></div>
+  </div>
+  <div class="data-actions">
+    <button type="button" class="btn topbar-btn" id="exportDataBtn" title="Download a backup of all data">⭳ Export data</button>
+    <button type="button" class="btn topbar-btn" id="importDataBtn" title="Restore from a backup file">⭱ Import data</button>
+    <input type="file" id="importFileInput" accept=".json" style="display:none">
+  </div>
+  <div class="whoami">
+    <label for="userName">You:</label>
+    <input id="userName" placeholder="Your name" oninput="onUserNameChange()">
+  </div>
+</div>
+
+<main id="app"></main>
+
+<script>
+/* ---------------------------------------------------------------------
+   STATE
+--------------------------------------------------------------------- */
+let grnItems = [];      // GRN line items
+let reports = [];       // saved inspection reports
+let partMaster = {};    // partNo -> { partName, characteristics:[...] }
+let currentUser = "";
+let view = "dashboard";
+let dashboardFilter = null; // 'Pending' | 'Hold' | 'Completed' | null
+let dashboardPeriodFilter = null; // { granularity: 'daily'|'monthly'|'yearly', key: string }, set when a row in the statistical report is clicked
+let statsGranularity = 'daily'; // 'daily' | 'monthly' | 'yearly'
+let statsViewMode = 'table'; // 'table' | 'chart'
+let statsChartInstance = null;
+let grnFilter = { status: "all", q: "" };
+let selectedGrnIds = new Set();
+let grnUploadMessage = "";
+let activeGrnId = null;
+let activeReportId = null;
+let draft = null; // working inspection draft
+let loaded = false;
+let storageMode = 'unknown'; // 'cloud' | 'unavailable'
+let reportsYear = null;   // drill-down: selected year, e.g. 2026
+let reportsMonth = null;  // drill-down: selected month index, 0-11
+let reportReturnTo = { view: 'grn' }; // where the report-view "Back" button should go
+const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+const STORAGE_KEYS = { grn: "grn-items", reports: "reports", partMaster: "part-master" };
+
+// ⚠ Set this to your deployed backend's URL once you've followed iqa-backend/README.md
+// e.g. "https://iqa-backend-xxxx.onrender.com/api"
+const API_BASE = "https://YOUR-BACKEND-URL.onrender.com/api";
+
+/* ---------------------------------------------------------------------
+   STORAGE HELPERS — talks to the Python/FastAPI + PostgreSQL backend
+--------------------------------------------------------------------- */
+async function apiGet(key){
+  const res = await fetch(`${API_BASE}/storage/${encodeURIComponent(key)}`);
+  if(res.status===404) return null;
+  if(!res.ok) throw new Error(`GET ${key} failed (${res.status})`);
+  return res.json(); // { key, value }
+}
+async function apiSet(key, value){
+  const res = await fetch(`${API_BASE}/storage/${encodeURIComponent(key)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ value })
+  });
+  if(!res.ok) throw new Error(`PUT ${key} failed (${res.status})`);
+  return res.json();
+}
+
+async function checkStorageAvailability(){
+  if(!API_BASE || API_BASE.includes('YOUR-BACKEND-URL')){
+    return 'unavailable'; // backend URL hasn't been configured yet
+  }
+  try{
+    const res = await fetch(`${API_BASE}/health`);
+    return res.ok ? 'cloud' : 'unavailable';
+  }catch(e){
+    return 'unavailable';
+  }
+}
+
+async function loadAll(){
+  storageMode = await checkStorageAvailability();
+  try{
+    const g = await apiGet(STORAGE_KEYS.grn);
+    grnItems = g ? JSON.parse(g.value) : [];
+  }catch(e){ grnItems = []; }
+  try{
+    const r = await apiGet(STORAGE_KEYS.reports);
+    reports = r ? JSON.parse(r.value) : [];
+  }catch(e){ reports = []; }
+  try{
+    const p = await apiGet(STORAGE_KEYS.partMaster);
+    partMaster = p ? JSON.parse(p.value) : {};
+  }catch(e){ partMaster = {}; }
+  loaded = true;
+}
+async function saveGrn(){
+  try{ await apiSet(STORAGE_KEYS.grn, JSON.stringify(grnItems)); }
+  catch(e){ alert("Could not save GRN data — the backend server isn't reachable right now. Use Export data in the top bar to keep a backup."); }
+}
+async function saveReports(){
+  try{ await apiSet(STORAGE_KEYS.reports, JSON.stringify(reports)); }
+  catch(e){ alert("Could not save the report — the backend server isn't reachable right now. Use Export data in the top bar to keep a backup."); }
+}
+async function savePartMaster(){
+  try{ await apiSet(STORAGE_KEYS.partMaster, JSON.stringify(partMaster)); }
+  catch(e){ /* non-fatal */ }
+}
+
+/* ---------------------------------------------------------------------
+   BACKUP — export / import (manual safety net, works everywhere)
+--------------------------------------------------------------------- */
+function triggerDownload(dataUrl, filename){
+  try{
+    const link = document.createElement('a');
+    link.href = dataUrl;
+    link.download = filename;
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }catch(e){
+    // some sandboxed environments block programmatic downloads —
+    // fall back to opening it in a new tab so the user can save it manually
+    const w = window.open(dataUrl, '_blank');
+    if(!w) alert("Your browser blocked the download. Please allow pop-ups for this page and try again.");
+  }
+}
+
+function exportData(){
+  const payload = { grnItems, reports, partMaster, exportedAt: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  triggerDownload(url, `iqa-backup-${todayISO()}.json`);
+  setTimeout(()=> URL.revokeObjectURL(url), 4000);
+}
+
+function exportReportToExcel(reportId){
+  const r = reports.find(x=>x.id===reportId);
+  if(!r){ alert("That report could not be found."); return; }
+  if(typeof XLSX==='undefined'){ alert("The spreadsheet library didn't load — please check your internet connection and try again."); return; }
+
+  const sampleCount = Math.max(1, ...r.characteristics.map(c=> c.samples.filter(s=>s!=="").length), 1);
+
+  const rows = [];
+  rows.push(['Inspection Report']);
+  rows.push([]);
+  rows.push(['Part No.', r.partNo]);
+  rows.push(['Part Name', r.partName]);
+  rows.push(['GRN / IR No.', r.irNo]);
+  rows.push(['Date of Inspection', fmtDate(r.date)]);
+  rows.push(['Supplier', r.supplier || '']);
+  rows.push(['PO No.', r.poNo || '']);
+  rows.push(['Qty', r.qty ?? '']);
+  rows.push(['Inspected By', r.inspectedBy || '']);
+  rows.push(['Result', r.result]);
+  rows.push([]);
+
+  const header = ['Sl','Characteristics','Spec','Tolerance','Min','Max','Equipment'];
+  for(let s=0; s<sampleCount; s++) header.push(`Sample ${s+1}`);
+  header.push('Remarks');
+  rows.push(header);
+
+  r.characteristics.forEach((c, idx)=>{
+    const row = [idx+1, c.characteristics, c.specification, c.tolerance || '', c.min, c.max, c.equipment];
+    for(let s=0; s<sampleCount; s++) row.push(c.samples[s] ?? '');
+    row.push(c.remarks || '');
+    rows.push(row);
+  });
+
+  rows.push([]);
+  rows.push(['Overall Remarks', r.overallRemarks || '']);
+
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = header.map((h,i)=> ({ wch: i===1 ? 30 : 14 }));
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Inspection Report');
+  const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  const blob = new Blob([wbout], { type: 'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  const safeIr = String(r.irNo||'report').replace(/[^a-z0-9-_]/gi, '_');
+  const safePart = String(r.partNo||'part').replace(/[^a-z0-9-_]/gi, '_');
+  triggerDownload(url, `Inspection-Report-${safeIr}-${safePart}.xlsx`);
+  setTimeout(()=> URL.revokeObjectURL(url), 4000);
+}
+
+async function handleImportFile(e){
+  const file = e.target.files && e.target.files[0];
+  if(!file) return;
+  try{
+    const text = await file.text();
+    const payload = JSON.parse(text);
+    const summary = `${(payload.grnItems||[]).length} GRN item(s), ${(payload.reports||[]).length} report(s)`;
+    if(!confirm(`Import ${summary}? This replaces everything currently loaded in this session.`)){ e.target.value=''; return; }
+    grnItems = Array.isArray(payload.grnItems) ? payload.grnItems : [];
+    reports = Array.isArray(payload.reports) ? payload.reports : [];
+    partMaster = (payload.partMaster && typeof payload.partMaster==='object') ? payload.partMaster : {};
+    await saveGrn();
+    await saveReports();
+    await savePartMaster();
+    render();
+  }catch(err){
+    alert("Could not read that file — please choose a valid IQA export (.json).");
+  }
+  e.target.value = '';
+}
+
+/* ---------------------------------------------------------------------
+   UTIL
+--------------------------------------------------------------------- */
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+function isToday(iso){ return (iso||"").slice(0,10) === todayISO(); }
+function computeAgeDays(createdAtIso){
+  const created = new Date(createdAtIso);
+  if(isNaN(created)) return 0;
+  const diffMs = Date.now() - created.getTime();
+  return Math.max(0, Math.floor(diffMs / 86400000));
+}
+function esc(s){ return (s===undefined||s===null) ? "" : String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function fmtDate(iso){ if(!iso) return "—"; const d=new Date(iso); if(isNaN(d)) return iso; return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); }
+function onUserNameChange(){ currentUser = document.getElementById('userName').value; }
+
+function partKey(irNo, partNo){ return (irNo||"").trim() + "__" + (partNo||"").trim(); }
+
+/* ---------------------------------------------------------------------
+   NAV
+--------------------------------------------------------------------- */
+document.getElementById('nav').addEventListener('click', (e)=>{
+  const btn = e.target.closest('button[data-view]');
+  if(!btn) return;
+  if(btn.dataset.view==='reports'){ reportsYear = null; reportsMonth = null; }
+  setView(btn.dataset.view);
+});
+function setView(v){
+  view = v;
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active', b.dataset.view===v));
+  if(v!=='inspection') activeGrnId = null;
+  if(v!=='report') activeReportId = null;
+  render();
+}
+
+/* ---------------------------------------------------------------------
+   RENDER ROOT
+--------------------------------------------------------------------- */
+function render(){
+  const app = document.getElementById('app');
+  if(!loaded){ app.innerHTML = `<div class="empty">Loading IQA data…</div>`; return; }
+  let body = "";
+  if(view==='dashboard') body = renderDashboard();
+  else if(view==='grn') body = renderGrnQueue();
+  else if(view==='inspection') body = renderInspection();
+  else if(view==='reports') body = renderReports();
+  else if(view==='report') body = renderReportView();
+  app.innerHTML = renderStorageBanner() + body;
+  attachViewHandlers();
+}
+
+function renderStorageBanner(){
+  if(storageMode==='cloud') return "";
+  return `
+    <div class="storage-banner bracket">
+      <b>⚠ Not connected to the backend server.</b> Changes you make here won't be saved once this page is closed or reloaded.
+      Check that <code>API_BASE</code> near the top of the script is set to your deployed backend's URL (see <code>iqa-backend/README.md</code>), and that the server is running.
+      Use <b>Export data</b> in the top bar before closing this tab so you don't lose anything, and <b>Import data</b> once the backend is connected to restore it.
+    </div>`;
+}
+
+/* ---------------------------------------------------------------------
+   DASHBOARD
+--------------------------------------------------------------------- */
+function computeCounts(){
+  const pending = grnItems.filter(g=>g.status==='Pending').length;
+  const hold = grnItems.filter(g=>g.status==='Hold').length;
+  const completed = grnItems.filter(g=>g.status==='Completed').length;
+  return { pending, hold, completed };
+}
+
+function dateOnly(iso){ return (iso||"").slice(0,10); }
+
+function getISOWeekInfo(d){
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = (date.getUTCDay() + 6) % 7; // Monday = 0
+  date.setUTCDate(date.getUTCDate() - dayNum + 3); // nearest Thursday
+  const firstThursday = new Date(Date.UTC(date.getUTCFullYear(), 0, 4));
+  const firstDayNum = (firstThursday.getUTCDay() + 6) % 7;
+  firstThursday.setUTCDate(firstThursday.getUTCDate() - firstDayNum + 3);
+  const weekNum = 1 + Math.round((date - firstThursday) / (7*24*3600*1000));
+  const monday = new Date(date);
+  monday.setUTCDate(date.getUTCDate() - 3); // back to Monday of this week
+  const sunday = new Date(monday);
+  sunday.setUTCDate(monday.getUTCDate() + 6);
+  return { year: date.getUTCFullYear(), week: weekNum, monday, sunday };
+}
+function periodKey(iso, granularity){
+  const d = new Date(iso);
+  if(isNaN(d)) return null;
+  if(granularity==='yearly') return String(d.getFullYear());
+  if(granularity==='monthly') return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  if(granularity==='weekly'){
+    const info = getISOWeekInfo(d);
+    return `${info.year}-W${String(info.week).padStart(2,'0')}`;
+  }
+  return dateOnly(iso);
+}
+function periodLabel(key, granularity){
+  if(granularity==='yearly') return key;
+  if(granularity==='monthly'){
+    const [y,m] = key.split('-');
+    return MONTH_NAMES[parseInt(m,10)-1] + ' ' + y;
+  }
+  if(granularity==='weekly'){
+    const [y,w] = key.split('-W');
+    // reconstruct the Monday of that ISO week to show a date range
+    const jan4 = new Date(Date.UTC(parseInt(y,10), 0, 4));
+    const jan4DayNum = (jan4.getUTCDay() + 6) % 7;
+    const week1Monday = new Date(jan4);
+    week1Monday.setUTCDate(jan4.getUTCDate() - jan4DayNum);
+    const monday = new Date(week1Monday);
+    monday.setUTCDate(week1Monday.getUTCDate() + (parseInt(w,10)-1)*7);
+    const sunday = new Date(monday);
+    sunday.setUTCDate(monday.getUTCDate() + 6);
+    const fmt = (d)=> d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'});
+    return `Week ${w} · ${fmt(monday)}–${fmt(sunday)} ${y}`;
+  }
+  return fmtDate(key);
+}
+function periodIsCurrent(key, granularity){
+  return key === periodKey(new Date().toISOString(), granularity);
+}
+function periodCurrentTag(granularity){
+  if(granularity==='yearly') return 'This Year';
+  if(granularity==='monthly') return 'This Month';
+  if(granularity==='weekly') return 'This Week';
+  return 'Today';
+}
+function periodColumnLabel(granularity){
+  if(granularity==='yearly') return 'Year';
+  if(granularity==='monthly') return 'Month';
+  if(granularity==='weekly') return 'Week';
+  return 'Date';
+}
+
+function computeStats(granularity){
+  const keys = new Set();
+  grnItems.forEach(g=>{ const k = periodKey(g.createdAt, granularity); if(k) keys.add(k); });
+  reports.forEach(r=>{ const k = periodKey(r.savedAt, granularity); if(k) keys.add(k); });
+
+  return Array.from(keys).sort((a,b)=> b.localeCompare(a)).map(key=>{
+    const uploaded = grnItems.filter(g=> periodKey(g.createdAt, granularity)===key).length;
+    const completed = reports.filter(r=> periodKey(r.savedAt, granularity)===key).length;
+    const open = grnItems.filter(g=> periodKey(g.createdAt, granularity)===key && (g.status==='Pending'||g.status==='Hold')).length;
+    return { key, uploaded, completed, open };
+  });
+}
+
+function renderDashboard(){
+  const c = computeCounts();
+  const cards = [
+    {key:'Pending', cls:'', num:c.pending, lbl:'Pending Items'},
+    {key:'Hold', cls:'amber', num:c.hold, lbl:'On Hold'},
+    {key:'Completed', cls:'green', num:c.completed, lbl:'Completed'},
+  ];
+  const statsHtml = cards.map((card,i)=>`
+    <div class="stat ${card.cls} ${dashboardFilter===card.key ? 'active':''}" data-filter="${card.key}" data-idx="${i}">
+      <div class="num">${card.num}</div>
+      <div class="lbl">${card.lbl}</div>
+    </div>`).join('');
+
+  const list = getDashboardFilteredList();
+  const statRows = computeStats(statsGranularity);
+  const granularityLabel = statsGranularity.charAt(0).toUpperCase() + statsGranularity.slice(1);
+
+  const toggle = ['daily','weekly','monthly','yearly'].map(g=>
+    `<button type="button" class="btn ${statsGranularity===g?'':'ghost'}" data-set-granularity="${g}">${g.charAt(0).toUpperCase()+g.slice(1)}</button>`
+  ).join('');
+
+  const viewDropdown = `
+    <div class="dropdown" id="statsViewDropdown">
+      <button type="button" class="btn ghost" id="statsViewBtn">View: ${statsViewMode==='table'?'Table':'Bar Chart'} ▾</button>
+      <div class="dropdown-menu" id="statsViewMenu">
+        <button data-set-view-mode="table" class="${statsViewMode==='table'?'active-option':''}">Table</button>
+        <button data-set-view-mode="chart" class="${statsViewMode==='chart'?'active-option':''}">Bar Chart</button>
+      </div>
+    </div>`;
+
+  return `
+    <div class="stats stats-3">${statsHtml}</div>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>${granularityLabel} statistical report</h2>
+        <div class="btn-row">${toggle}${viewDropdown}</div>
+      </div>
+      <div class="panel-body" style="padding:0;">
+        ${statsViewMode==='table' ? renderStatsTable(statRows, statsGranularity) : renderStatsChart(statRows)}
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>${dashboardPeriodFilter ? `Activity for ${periodLabel(dashboardPeriodFilter.key, dashboardPeriodFilter.granularity)}` : (dashboardFilter ? 'Filtered activity' : 'Recent activity')}</h2>
+        <div class="btn-row">
+          ${(dashboardFilter || dashboardPeriodFilter) ? `<button class="btn ghost" id="clearDashFilter">Clear filter</button>` : ''}
+          <button class="btn secondary" id="goGrnBtn">Go to GRN Queue →</button>
+        </div>
+      </div>
+      <div class="panel-body" style="padding:0;">
+        ${renderActivityTable(list)}
+      </div>
+    </section>
+  `;
+}
+
+function renderStatsChart(rows){
+  if(rows.length===0){
+    return `<div class="empty"><b>No activity yet</b>A chart will appear here once GRN items are uploaded.</div>`;
+  }
+  return `
+    <div style="padding:16px;">
+      <div class="btn-row" style="margin-bottom:12px;justify-content:flex-end;">
+        <button type="button" class="btn secondary" id="downloadChartBtn">⭳ Download PNG</button>
+      </div>
+      <div style="position:relative;height:340px;">
+        <canvas id="statsChartCanvas"></canvas>
+      </div>
+    </div>`;
+}
+
+function renderStatsTable(rows, granularity){
+  if(rows.length===0){
+    return `<div class="empty"><b>No activity yet</b>Totals will appear here once GRN items are uploaded.</div>`;
+  }
+  const colLabel = periodColumnLabel(granularity);
+  const isActive = (key)=> dashboardPeriodFilter && dashboardPeriodFilter.granularity===granularity && dashboardPeriodFilter.key===key;
+  const trs = rows.map(r=>`
+    <tr class="clickable ${isActive(r.key) ? 'row-active' : ''}" data-open-period="${r.key}" data-granularity="${granularity}">
+      <td>${periodLabel(r.key, granularity)}${periodIsCurrent(r.key, granularity) ? ` <span class="lock-tag">${periodCurrentTag(granularity)}</span>` : ''}</td>
+      <td class="mono">${r.uploaded}</td>
+      <td class="mono">${r.completed}</td>
+      <td class="mono">${r.open}</td>
+    </tr>`).join('');
+  return `
+    <table>
+      <thead><tr><th>${colLabel}</th><th>Uploaded</th><th>Completed</th><th>Open Items</th></tr></thead>
+      <tbody>${trs}</tbody>
+    </table>`;
+}
+
+function initStatsChart(rows, granularity){
+  const canvas = document.getElementById('statsChartCanvas');
+  if(!canvas) return;
+  if(typeof Chart==='undefined'){
+    canvas.parentElement.innerHTML = `<div class="empty"><b>Chart library didn't load</b>Check your internet connection and reload the page, or switch back to Table view.</div>`;
+    return;
+  }
+  if(statsChartInstance){ statsChartInstance.destroy(); statsChartInstance=null; }
+
+  const ordered = rows.slice().reverse(); // chronological, oldest to newest, left to right
+  const labels = ordered.map(r=> periodLabel(r.key, granularity));
+  const uploaded = ordered.map(r=> r.uploaded);
+  const completed = ordered.map(r=> r.completed);
+  const open = ordered.map(r=> r.open);
+
+  statsChartInstance = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Uploaded', data: uploaded, backgroundColor: '#0F5C56' },
+        { label: 'Completed', data: completed, backgroundColor: '#1E7A4C' },
+        { label: 'Open Items', data: open, backgroundColor: '#C07A1E' }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { font: { family: "'IBM Plex Sans', sans-serif" } } },
+        title: { display: true, text: `${granularity.charAt(0).toUpperCase()+granularity.slice(1)} Statistical Report`, font: { family: "'Space Grotesk', sans-serif", size: 14 } }
+      },
+      scales: {
+        y: { beginAtZero: true, ticks: { precision: 0 } }
+      }
+    },
+    plugins: [{
+      id: 'whiteBackground',
+      beforeDraw: (chart)=>{
+        const ctx = chart.canvas.getContext('2d');
+        ctx.save();
+        ctx.globalCompositeOperation = 'destination-over';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, chart.width, chart.height);
+        ctx.restore();
+      }
+    }]
+  });
+}
+
+function closeAllDropdownMenus(){
+  document.querySelectorAll('.dropdown-menu').forEach(m=> m.style.display='none');
+}
+
+function getDashboardFilteredList(){
+  if(dashboardPeriodFilter){
+    return grnItems.filter(g=> periodKey(g.createdAt, dashboardPeriodFilter.granularity)===dashboardPeriodFilter.key);
+  }
+  if(!dashboardFilter){
+    // default: most recent 8 records by activity (grn uploads + completions), newest first
+    const merged = grnItems.slice().sort((a,b)=> new Date(b.createdAt)-new Date(a.createdAt));
+    return merged.slice(0,8);
+  }
+  return grnItems.filter(g=>g.status===dashboardFilter);
+}
+
+function renderActivityTable(list){
+  if(list.length===0){
+    return `<div class="empty"><b>Nothing here yet</b>No line items match this view.</div>`;
+  }
+  const rows = list.map(g=>{
+    const rpt = g.reportId ? reports.find(r=>r.id===g.reportId) : null;
+    return `
+      <tr class="clickable" data-open-grn="${g.id}">
+        <td class="mono">${esc(g.partNo)}</td>
+        <td>${esc(g.partName)}</td>
+        <td class="mono">${esc(g.grnNo)}</td>
+        <td><span class="badge ${g.status}">${g.status}</span></td>
+        <td>${rpt ? `<span class="badge ${rpt.result}">${rpt.result}</span>` : '—'}</td>
+        <td>${rpt ? esc(rpt.inspectedBy||'—') : '—'}</td>
+        <td>${fmtDate(g.createdAt)}</td>
+      </tr>`;
+  }).join('');
+  return `
+    <table>
+      <thead><tr>
+        <th>Part No.</th><th>Part Name</th><th>GRN No.</th><th>Status</th><th>Result</th><th>Inspected By</th><th>Uploaded</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+/* ---------------------------------------------------------------------
+   GRN QUEUE
+--------------------------------------------------------------------- */
+function renderGrnQueue(){
+  const filtered = grnItems.filter(g=>{
+    if(grnFilter.status!=='all' && g.status!==grnFilter.status) return false;
+    if(grnFilter.q){
+      const q = grnFilter.q.toLowerCase();
+      if(!(g.partNo||"").toLowerCase().includes(q) && !(g.partName||"").toLowerCase().includes(q) && !(g.grnNo||"").toLowerCase().includes(q)) return false;
+    }
+    return true;
+  }).slice().sort((a,b)=> new Date(b.createdAt)-new Date(a.createdAt));
+
+  return `
+    <section class="panel bracket">
+      <div class="panel-head">
+        <h2>Upload GRN file</h2>
+        <div class="btn-row">
+          <button type="button" class="btn" id="uploadGrnFileBtn">⭱ Upload GRN file (.xlsx / .csv)</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="grn-hint">Upload your daily GRN export with columns <b>Location, Specification, Transaction, Item, Age, Status, Inventory Transaction, Transaction Quantity</b>. Every row is added to the queue as a new Pending line item, alongside whatever is already pending.</div>
+        ${grnUploadMessage ? `<div class="grn-hint" style="margin-top:8px;background:var(--green-tint);color:var(--green);"><b>${esc(grnUploadMessage)}</b></div>` : ''}
+        <input type="file" id="grnFileInput" accept=".xlsx,.xls,.csv" style="display:none">
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Add a line item manually</h2>
+      </div>
+      <div class="panel-body">
+        ${renderGrnForm()}
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>GRN Queue <span style="color:var(--muted);font-weight:400;">(${filtered.length})</span></h2>
+        <div class="filters">
+          <input id="grnSearch" placeholder="Search part no / name / GRN no" value="${esc(grnFilter.q)}">
+          <select id="grnStatusFilter">
+            ${['all','Pending','Hold','Completed'].map(s=>`<option value="${s}" ${grnFilter.status===s?'selected':''}>${s==='all'?'All statuses':s}</option>`).join('')}
+          </select>
+          <button type="button" class="btn danger" id="eraseSelectedBtn" ${selectedGrnIds.size===0?'disabled':''}>🗑 Erase Selected${selectedGrnIds.size?` (${selectedGrnIds.size})`:''}</button>
+        </div>
+      </div>
+      <div class="panel-body" style="padding:0;">
+        ${filtered.length ? `<div class="grn-hint" style="margin:12px 14px 0;">Double-click a row to open its inspection report. <span class="tag-known">Recorded</span> parts reuse a saved template; <span class="tag-new">First-time</span> parts don't have one yet.</div>` : ''}
+        ${renderGrnTable(filtered)}
+      </div>
+    </section>
+  `;
+}
+
+function renderGrnForm(){
+  return `
+    <form id="grnForm">
+      <div class="field-grid">
+        <div class="field"><label>Part No.</label><input name="partNo" required placeholder="700-037836-0001"></div>
+        <div class="field span2"><label>Part Name</label><input name="partName" required placeholder="TUBE, UHP, 3/4&quot;, N2 LINE 4"></div>
+        <div class="field"><label>Location</label><input name="location" required placeholder="Store A / Rack 4"></div>
+
+        <div class="field"><label>GRN No.</label><input name="grnNo" required placeholder="IR33119"></div>
+        <div class="field"><label>Date of Inspection</label><input name="date" type="date" value="${todayISO()}" required></div>
+        <div class="field"><label>Supplier</label><input name="supplier" required placeholder="Chandra Engineering Works"></div>
+        <div class="field"><label>PO No.</label><input name="poNo" required placeholder="IN42556"></div>
+
+        <div class="field"><label>Specification</label><input name="specification" placeholder="e.g. drawing rev / std"></div>
+        <div class="field"><label>Transaction Item</label><input name="transactionItem" placeholder="Inward line ref"></div>
+        <div class="field"><label>Inventory Transaction</label><input name="inventoryTransaction" placeholder="e.g. GRN Inward"></div>
+
+        <div class="field"><label>Transaction Quantity</label><input name="transactionQty" type="number" min="0" required placeholder="1"></div>
+        <div class="field"><label>Uploaded By</label><input name="uploadedBy" placeholder="Your name" value="${esc(currentUser)}"></div>
+      </div>
+      <div class="btn-row" style="margin-top:16px;">
+        <button type="submit" class="btn">Add to GRN Queue</button>
+        <button type="reset" class="btn ghost">Clear</button>
+      </div>
+    </form>
+  `;
+}
+
+function bindGrnCheckboxes(){
+  document.querySelectorAll('.grn-row-check').forEach(cb=>{
+    cb.addEventListener('click', e=> e.stopPropagation());
+    cb.addEventListener('dblclick', e=> e.stopPropagation());
+    cb.addEventListener('change', e=>{
+      const id = e.target.dataset.id;
+      if(e.target.checked) selectedGrnIds.add(id); else selectedGrnIds.delete(id);
+      const selectAll = document.getElementById('grnSelectAll');
+      if(selectAll){
+        const ids = (selectAll.dataset.ids||'').split(',').filter(Boolean);
+        selectAll.checked = ids.length>0 && ids.every(i=> selectedGrnIds.has(i));
+      }
+      const eraseBtn = document.getElementById('eraseSelectedBtn');
+      if(eraseBtn){
+        eraseBtn.disabled = selectedGrnIds.size===0;
+        eraseBtn.textContent = `🗑 Erase Selected${selectedGrnIds.size ? ` (${selectedGrnIds.size})` : ''}`;
+      }
+    });
+  });
+  const selectAll = document.getElementById('grnSelectAll');
+  if(selectAll){
+    selectAll.addEventListener('click', e=> e.stopPropagation());
+    selectAll.addEventListener('change', e=>{
+      const ids = (e.target.dataset.ids||'').split(',').filter(Boolean);
+      if(e.target.checked) ids.forEach(id=> selectedGrnIds.add(id));
+      else ids.forEach(id=> selectedGrnIds.delete(id));
+      render();
+    });
+  }
+}
+
+function renderGrnTable(list){
+  if(list.length===0){
+    return `<div class="empty"><b>No GRN line items yet</b>Add one above, or clear your filters to see existing items.</div>`;
+  }
+  const allSelected = list.length>0 && list.every(g=>selectedGrnIds.has(g.id));
+  const rows = list.map(g=>{
+    const known = !!partMaster[g.partNo];
+    const rowClass = known ? 'row-known' : 'row-new';
+    return `
+    <tr class="clickable ${rowClass}" data-open-grn="${g.id}">
+      <td><input type="checkbox" class="grn-row-check" data-id="${g.id}" ${selectedGrnIds.has(g.id)?'checked':''}></td>
+      <td class="mono">${esc(g.partNo)} ${known ? '<span class="tag-known">Recorded</span>' : '<span class="tag-new">First-time</span>'}</td>
+      <td>${esc(g.partName)}</td>
+      <td>${esc(g.location||'—')}</td>
+      <td class="mono">${esc(g.grnNo)}</td>
+      <td>${fmtDate(g.date)}</td>
+      <td>${computeAgeDays(g.createdAt)}d</td>
+      <td>${g.transactionQty ?? '—'}</td>
+      <td><span class="badge ${g.status}">${g.status}</span></td>
+    </tr>`;
+  }).join('');
+  return `
+    <table>
+      <thead><tr>
+        <th><input type="checkbox" id="grnSelectAll" data-ids="${list.map(g=>g.id).join(',')}" ${allSelected?'checked':''}></th>
+        <th>Part No.</th><th>Part Name</th><th>Location</th><th>GRN No.</th><th>Date</th><th>Age</th><th>Qty</th><th>Status</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+/* ---------------------------------------------------------------------
+   INSPECTION WINDOW
+--------------------------------------------------------------------- */
+function openInspection(grnId){
+  const g = grnItems.find(x=>x.id===grnId);
+  if(!g) return;
+  activeGrnId = grnId;
+
+  if(g.status==='Completed' && g.reportId){
+    openReport(g.reportId, { view: view });
+    return;
+  }
+
+  const master = partMaster[g.partNo];
+  let characteristics;
+  let reused = false;
+  if(master && master.characteristics && master.characteristics.length){
+    reused = true;
+    characteristics = master.characteristics.map(c=>({
+      slNo: c.slNo, characteristics: c.characteristics, specification: c.specification, tolerance: c.tolerance||"",
+      min: c.min, max: c.max, equipment: c.equipment,
+      samples: ["","","","",""], remarks: "", locked: true
+    }));
+  } else {
+    characteristics = [
+      { slNo:1, characteristics:"", specification:"", tolerance:"", min:"", max:"", equipment:"", samples:["","","","",""], remarks:"", locked:false }
+    ];
+  }
+
+  draft = {
+    grnId: g.id,
+    irNo: g.grnNo || "",
+    partNo: g.partNo,
+    partName: g.partName,
+    date: todayISO(),
+    supplier: g.supplier,
+    poNo: g.poNo,
+    qty: g.transactionQty,
+    characteristics,
+    reused,
+    sampleCols: 1,
+    overallRemarks: "",
+    result: "OK",
+    inspectedBy: currentUser || ""
+  };
+  setView('inspection');
+}
+
+function renderInspection(){
+  if(!draft) return `<div class="empty">No inspection open.</div>`;
+  const d = draft;
+
+  const hint = d.reused
+    ? `<div class="grn-hint"><b>${esc(d.partNo)}</b> has been inspected before — specification, tolerance and instrument are pre-filled from the part master. Just record the sample readings below. Fields that changed will update the master for next time.</div>`
+    : `<div class="grn-hint">First inspection recorded for <b>${esc(d.partNo)}</b> — add the characteristics, specification, tolerance and equipment used. This will be saved as the template for future GRNs of this part.</div>`;
+
+  const charRows = d.characteristics.map((c, idx)=>{
+    let sampleCells = "";
+    for(let s=0; s<d.sampleCols; s++){
+      const val = c.samples[s] ?? "";
+      const oos = isOOS(val, c.min, c.max);
+      sampleCells += `<td class="sample ${oos?'oos':''}"><input type="text" inputmode="decimal" value="${esc(val)}" data-sample-idx="${s}" data-row="${idx}" placeholder="—"></td>`;
+    }
+    return `
+      <tr>
+        <td class="mono" style="width:36px;">${idx+1}</td>
+        <td><input value="${esc(c.characteristics)}" data-field="characteristics" data-row="${idx}" placeholder="e.g. Dim 01"></td>
+        <td><input value="${esc(c.specification)}" data-field="specification" data-row="${idx}" placeholder="3.85" ${c.locked?'':''}></td>
+        <td><input value="${esc(c.tolerance)}" data-field="tolerance" data-row="${idx}" placeholder="±0.08"></td>
+        <td><input value="${esc(c.min)}" data-field="min" data-row="${idx}" placeholder="3.77"></td>
+        <td><input value="${esc(c.max)}" data-field="max" data-row="${idx}" placeholder="3.93"></td>
+        <td><input value="${esc(c.equipment)}" data-field="equipment" data-row="${idx}" placeholder="Digital vernier caliper"></td>
+        ${sampleCells}
+        <td><input value="${esc(c.remarks)}" data-field="remarks" data-row="${idx}" placeholder=""></td>
+        <td><button type="button" class="rm-row" data-remove-row="${idx}" title="Remove characteristic">✕</button></td>
+      </tr>`;
+  }).join('');
+
+  let sampleHeaders = "";
+  for(let s=0;s<d.sampleCols;s++) sampleHeaders += `<th>Sample ${s+1}</th>`;
+
+  return `
+    <div class="breadcrumb"><button id="backToGrn">← Back to GRN Queue</button></div>
+    <section class="panel bracket">
+      <div class="panel-head">
+        <h2>Inspection Report</h2>
+        <span class="lock-tag">${d.reused ? 'Specs loaded from part master' : 'New part — will create part master'}</span>
+      </div>
+      <div class="panel-body">
+        ${hint}
+        <div class="sheet-header">
+          <div class="sheet-cell"><div class="k">Part No.</div><div class="v mono">${esc(d.partNo)}</div></div>
+          <div class="sheet-cell"><div class="k">Part Name</div><input id="partNameInput" value="${esc(d.partName)}" placeholder="Enter part name"></div>
+          <div class="sheet-cell"><div class="k">GRN / IR No.</div><input id="irNoInput" class="mono" value="${esc(d.irNo)}"></div>
+          <div class="sheet-cell"><div class="k">Date of Inspection</div><input id="dateInput" type="date" value="${esc(d.date)}"></div>
+          <div class="sheet-cell"><div class="k">Supplier</div><input id="supplierInput" value="${esc(d.supplier||'')}" placeholder="Enter supplier"></div>
+          <div class="sheet-cell"><div class="k">PO No.</div><div class="v mono">${esc(d.poNo||'—')}</div></div>
+          <div class="sheet-cell"><div class="k">Qty</div><div class="v">${esc(d.qty ?? '—')}</div></div>
+          <div class="sheet-cell"><div class="k">Inspected By</div><input id="inspectedByInput" value="${esc(d.inspectedBy)}" placeholder="Your name"></div>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table class="char-table">
+            <thead><tr>
+              <th>Sl</th><th>Characteristics</th><th>Spec</th><th>Tolerance</th><th>Min</th><th>Max</th><th>Equipment</th>${sampleHeaders}<th>Remarks</th><th></th>
+            </tr></thead>
+            <tbody>${charRows}</tbody>
+          </table>
+        </div>
+        <div class="btn-row" style="margin-top:12px;">
+          <button type="button" class="btn ghost" id="addCharRow">+ Add characteristic</button>
+          <button type="button" class="btn ghost" id="addSampleCol" ${d.sampleCols>=5?'disabled':''}>+ Add sample column</button>
+        </div>
+      </div>
+
+      <div class="result-row">
+        <div class="field" style="min-width:260px;flex:1;">
+          <label>Overall Remarks</label>
+          <textarea id="overallRemarks" rows="2" placeholder="Optional notes about this inspection">${esc(d.overallRemarks)}</textarea>
+        </div>
+        <div class="field">
+          <label>Result</label>
+          <div class="radio-group">
+            <label class="radio-opt"><input type="radio" name="result" value="OK" ${d.result==='OK'?'checked':''}> OK</label>
+            <label class="radio-opt"><input type="radio" name="result" value="NOK" ${d.result==='NOK'?'checked':''}> NOK</label>
+          </div>
+        </div>
+        <div class="btn-row" style="margin-left:auto;">
+          <button type="button" class="btn ghost" id="holdBtn">Put on hold</button>
+          <button type="button" class="btn" id="saveInspectionBtn">Save Report</button>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function isOOS(val, min, max){
+  if(val==="" || val===undefined) return false;
+  const v = parseFloat(val), mn = parseFloat(min), mx = parseFloat(max);
+  if(isNaN(v) || isNaN(mn) || isNaN(mx)) return false;
+  return v<mn || v>mx;
+}
+
+function roundClean(n){
+  return parseFloat(n.toFixed(4));
+}
+
+function recomputeMinMax(row){
+  const c = draft.characteristics[row];
+  const specNum = parseFloat(c.specification);
+  const tolNum = parseFloat(c.tolerance);
+  if(isNaN(specNum) || isNaN(tolNum)) return; // leave min/max as manually entered
+
+  c.min = roundClean(specNum - Math.abs(tolNum));
+  c.max = roundClean(specNum + Math.abs(tolNum));
+
+  // update the visible inputs directly so the row doesn't lose focus on re-render
+  const rowEl = document.querySelectorAll('.char-table tbody tr')[row];
+  if(rowEl){
+    const minInput = rowEl.querySelector('input[data-field="min"]');
+    const maxInput = rowEl.querySelector('input[data-field="max"]');
+    if(minInput) minInput.value = c.min;
+    if(maxInput) maxInput.value = c.max;
+  }
+}
+
+/* ---------------------------------------------------------------------
+   REPORTS — year / month drill-down
+--------------------------------------------------------------------- */
+function reportDate(r){
+  const d = new Date(r.savedAt || r.date);
+  return isNaN(d) ? null : d;
+}
+
+function renderReports(){
+  if(reportsYear===null) return renderReportYears();
+  if(reportsMonth===null) return renderReportMonths(reportsYear);
+  return renderReportMonthList(reportsYear, reportsMonth);
+}
+
+function renderReportYears(){
+  const byYear = {};
+  reports.forEach(r=>{
+    const d = reportDate(r);
+    if(!d) return;
+    const y = d.getFullYear();
+    (byYear[y] = byYear[y] || []).push(r);
+  });
+  let years = Object.keys(byYear).map(Number).sort((a,b)=>b-a);
+  if(years.length===0) years = [ new Date().getFullYear() ];
+
+  const cards = years.map(y=>{
+    const list = byYear[y] || [];
+    const ok = list.filter(r=>r.result==='OK').length;
+    const nok = list.filter(r=>r.result==='NOK').length;
+    return `
+      <div class="year-card bracket" data-open-year="${y}">
+        <div class="yr">${y}</div>
+        <div class="yr-count">${list.length} report${list.length===1?'':'s'}</div>
+        <div class="yr-split">
+          <span><span class="dot ok"></span>${ok} OK</span>
+          <span><span class="dot nok"></span>${nok} NOK</span>
+        </div>
+      </div>`;
+  }).join('');
+
+  return `
+    <section class="panel">
+      <div class="panel-head"><h2>Reports by year</h2></div>
+      <div class="panel-body">
+        <div class="year-grid">${cards}</div>
+      </div>
+    </section>
+  `;
+}
+
+function renderReportMonths(year){
+  const counts = new Array(12).fill(0);
+  reports.forEach(r=>{
+    const d = reportDate(r);
+    if(d && d.getFullYear()===year) counts[d.getMonth()]++;
+  });
+  const cards = MONTH_NAMES.map((name,idx)=>{
+    const n = counts[idx];
+    return `
+      <div class="month-card ${n===0?'empty-month':''}" ${n>0 ? `data-open-month="${idx}"` : ''}>
+        <div class="mo">${name}</div>
+        <div class="mo-count">${n}</div>
+        <div class="mo-lbl">report${n===1?'':'s'}</div>
+      </div>`;
+  }).join('');
+
+  return `
+    <div class="crumb-trail">
+      <button data-crumb="years">Reports</button><span class="sep">/</span><span class="current">${year}</span>
+    </div>
+    <section class="panel">
+      <div class="panel-head"><h2>${year} — by month</h2></div>
+      <div class="panel-body">
+        <div class="month-grid">${cards}</div>
+      </div>
+    </section>
+  `;
+}
+
+function renderReportMonthList(year, month){
+  const list = reports.filter(r=>{
+    const d = reportDate(r);
+    return d && d.getFullYear()===year && d.getMonth()===month;
+  }).sort((a,b)=> new Date(b.savedAt||b.date) - new Date(a.savedAt||a.date));
+
+  const rows = list.map(r=>`
+    <tr class="clickable" data-open-report="${r.id}">
+      <td class="mono">${esc(r.irNo)}</td>
+      <td class="mono">${esc(r.partNo)}</td>
+      <td>${esc(r.partName)}</td>
+      <td><span class="badge ${r.result}">${r.result}</span></td>
+      <td>${esc(r.inspectedBy||'—')}</td>
+      <td>${fmtDate(r.savedAt||r.date)}</td>
+    </tr>`).join('');
+
+  const body = list.length ? `
+    <table>
+      <thead><tr><th>IR No.</th><th>Part No.</th><th>Part Name</th><th>Result</th><th>Inspected By</th><th>Date</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>` : `<div class="empty"><b>No reports this month</b>Nothing was completed in ${MONTH_NAMES[month]} ${year}.</div>`;
+
+  return `
+    <div class="crumb-trail">
+      <button data-crumb="years">Reports</button><span class="sep">/</span>
+      <button data-crumb="months">${year}</button><span class="sep">/</span>
+      <span class="current">${MONTH_NAMES[month]}</span>
+    </div>
+    <section class="panel">
+      <div class="panel-head"><h2>${MONTH_NAMES[month]} ${year} <span style="color:var(--muted);font-weight:400;">(${list.length})</span></h2></div>
+      <div class="panel-body" style="padding:0;">${body}</div>
+    </section>
+  `;
+}
+
+/* ---------------------------------------------------------------------
+   REPORT VIEW
+--------------------------------------------------------------------- */
+function openReport(reportId, returnTo){
+  activeReportId = reportId;
+  reportReturnTo = returnTo || { view: 'grn' };
+  setView('report');
+}
+
+function backFromReportView(){
+  if(reportReturnTo && reportReturnTo.view==='reports'){
+    reportsYear = reportReturnTo.year;
+    reportsMonth = reportReturnTo.month;
+    setView('reports');
+  } else if(reportReturnTo && reportReturnTo.view==='dashboard'){
+    setView('dashboard');
+  } else {
+    setView('grn');
+  }
+}
+
+function renderReportView(){
+  const r = reports.find(x=>x.id===activeReportId);
+  if(!r) return `<div class="empty">Report not found.</div>`;
+  const sampleCount = Math.max(1, ...r.characteristics.map(c=>c.samples.filter(s=>s!=="").length), 1);
+
+  let sampleHeaders = "";
+  for(let s=0;s<sampleCount;s++) sampleHeaders += `<th>Sample ${s+1}</th>`;
+
+  const rows = r.characteristics.map((c,idx)=>{
+    let cells = "";
+    for(let s=0;s<sampleCount;s++){
+      const val = c.samples[s] ?? "";
+      const oos = isOOS(val, c.min, c.max);
+      cells += `<td class="mono" style="${oos?'color:var(--red);font-weight:600;':''}">${esc(val||'—')}</td>`;
+    }
+    return `<tr>
+      <td>${idx+1}</td><td>${esc(c.characteristics)}</td><td>${esc(c.specification)}</td><td>${esc(c.tolerance||'—')}</td>
+      <td>${esc(c.min)}</td><td>${esc(c.max)}</td><td>${esc(c.equipment)}</td>${cells}<td>${esc(c.remarks||'—')}</td>
+    </tr>`;
+  }).join('');
+
+  return `
+    <div class="breadcrumb"><button id="backFromReport">← Back</button></div>
+    <section class="panel bracket">
+      <div class="panel-head">
+        <h2>Inspection Report — ${esc(r.irNo)}</h2>
+        <div class="btn-row">
+          <span class="badge ${r.result}">${r.result}</span>
+          <button type="button" class="btn secondary" id="downloadReportExcelBtn" data-report-id="${esc(r.id)}">⭳ Download Excel</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="report-meta">
+          <div><div class="k">Part No.</div><div class="v mono">${esc(r.partNo)}</div></div>
+          <div><div class="k">Part Name</div><div class="v">${esc(r.partName)}</div></div>
+          <div><div class="k">GRN / IR No.</div><div class="v mono">${esc(r.irNo)}</div></div>
+          <div><div class="k">Date of Inspection</div><div class="v">${fmtDate(r.date)}</div></div>
+          <div><div class="k">Supplier</div><div class="v">${esc(r.supplier||'—')}</div></div>
+          <div><div class="k">PO No.</div><div class="v mono">${esc(r.poNo||'—')}</div></div>
+          <div><div class="k">Qty</div><div class="v">${esc(r.qty ?? '—')}</div></div>
+          <div><div class="k">Inspected By</div><div class="v">${esc(r.inspectedBy||'—')}</div></div>
+          <div><div class="k">Saved</div><div class="v">${fmtDate(r.savedAt)}</div></div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="char-table">
+            <thead><tr><th>Sl</th><th>Characteristics</th><th>Spec</th><th>Tolerance</th><th>Min</th><th>Max</th><th>Equipment</th>${sampleHeaders}<th>Remarks</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+        ${r.overallRemarks ? `<div class="grn-hint" style="margin-top:16px;"><b>Remarks:</b> ${esc(r.overallRemarks)}</div>` : ''}
+      </div>
+    </section>
+  `;
+}
+
+/* ---------------------------------------------------------------------
+   EVENT WIRING (per-view, re-attached after every render)
+--------------------------------------------------------------------- */
+function attachViewHandlers(){
+  // Dashboard
+  document.querySelectorAll('.stat').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      dashboardPeriodFilter = null;
+      dashboardFilter = el.dataset.filter;
+      render();
+    });
+  });
+  document.querySelectorAll('[data-set-granularity]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      statsGranularity = el.dataset.setGranularity;
+      dashboardPeriodFilter = null;
+      render();
+    });
+  });
+
+  // Stats view-mode dropdown (Table / Bar Chart)
+  const statsViewBtn = document.getElementById('statsViewBtn');
+  const statsViewMenu = document.getElementById('statsViewMenu');
+  if(statsViewBtn && statsViewMenu){
+    statsViewBtn.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      const openNow = statsViewMenu.style.display === 'block';
+      closeAllDropdownMenus();
+      statsViewMenu.style.display = openNow ? 'none' : 'block';
+    });
+  }
+  document.querySelectorAll('[data-set-view-mode]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      statsViewMode = el.dataset.setViewMode;
+      render();
+    });
+  });
+  if(view==='dashboard' && statsViewMode==='chart'){
+    initStatsChart(computeStats(statsGranularity), statsGranularity);
+  } else if(statsChartInstance){
+    statsChartInstance.destroy();
+    statsChartInstance = null;
+  }
+  const downloadChartBtn = document.getElementById('downloadChartBtn');
+  if(downloadChartBtn) downloadChartBtn.addEventListener('click', ()=>{
+    if(!statsChartInstance) return;
+    const dataUrl = statsChartInstance.toBase64Image('image/png', 1);
+    triggerDownload(dataUrl, `iqa-${statsGranularity}-stats-${todayISO()}.png`);
+  });
+
+  document.querySelectorAll('[data-open-period]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      dashboardFilter = null;
+      dashboardPeriodFilter = { granularity: el.dataset.granularity, key: el.dataset.openPeriod };
+      render();
+    });
+  });
+  const clearBtn = document.getElementById('clearDashFilter');
+  if(clearBtn) clearBtn.addEventListener('click', ()=>{ dashboardFilter=null; dashboardPeriodFilter=null; render(); });
+  const goGrn = document.getElementById('goGrnBtn');
+  if(goGrn) goGrn.addEventListener('click', ()=> setView('grn'));
+
+  document.querySelectorAll('[data-open-grn]').forEach(el=>{
+    const evt = (view==='grn') ? 'dblclick' : 'click';
+    el.addEventListener(evt, ()=> openInspection(el.dataset.openGrn));
+  });
+
+  // GRN form
+  const grnForm = document.getElementById('grnForm');
+  if(grnForm) grnForm.addEventListener('submit', onGrnSubmit);
+
+  const uploadBtn = document.getElementById('uploadGrnFileBtn');
+  const fileInput = document.getElementById('grnFileInput');
+  if(uploadBtn && fileInput) uploadBtn.addEventListener('click', ()=> fileInput.click());
+  if(fileInput) fileInput.addEventListener('change', handleGrnFileUpload);
+
+  const grnSearch = document.getElementById('grnSearch');
+  if(grnSearch) grnSearch.addEventListener('input', (e)=>{ grnFilter.q = e.target.value; renderGrnTableOnly(); });
+  const grnStatus = document.getElementById('grnStatusFilter');
+  if(grnStatus) grnStatus.addEventListener('change', (e)=>{ grnFilter.status = e.target.value; render(); });
+  bindGrnCheckboxes();
+  const eraseSelectedBtn = document.getElementById('eraseSelectedBtn');
+  if(eraseSelectedBtn) eraseSelectedBtn.addEventListener('click', async ()=>{
+    if(selectedGrnIds.size===0) return;
+    if(!confirm(`Erase ${selectedGrnIds.size} selected item(s) from the GRN queue? This can't be undone.`)) return;
+    grnItems = grnItems.filter(g=> !selectedGrnIds.has(g.id));
+    selectedGrnIds.clear();
+    await saveGrn();
+    render();
+  });
+
+  // Inspection
+  const backToGrn = document.getElementById('backToGrn');
+  if(backToGrn) backToGrn.addEventListener('click', ()=>{ draft=null; setView('grn'); });
+
+  const irNoInput = document.getElementById('irNoInput');
+  if(irNoInput) irNoInput.addEventListener('input', e=> draft.irNo = e.target.value);
+  const dateInput = document.getElementById('dateInput');
+  if(dateInput) dateInput.addEventListener('input', e=> draft.date = e.target.value);
+  const partNameInput = document.getElementById('partNameInput');
+  if(partNameInput) partNameInput.addEventListener('input', e=> draft.partName = e.target.value);
+  const supplierInput = document.getElementById('supplierInput');
+  if(supplierInput) supplierInput.addEventListener('input', e=> draft.supplier = e.target.value);
+  const inspectedByInput = document.getElementById('inspectedByInput');
+  if(inspectedByInput) inspectedByInput.addEventListener('input', e=> draft.inspectedBy = e.target.value);
+  const overallRemarks = document.getElementById('overallRemarks');
+  if(overallRemarks) overallRemarks.addEventListener('input', e=> draft.overallRemarks = e.target.value);
+
+  document.querySelectorAll('input[name="result"]').forEach(r=>{
+    r.addEventListener('change', e=> draft.result = e.target.value);
+  });
+
+  document.querySelectorAll('.char-table input[data-field]').forEach(inp=>{
+    inp.addEventListener('input', e=>{
+      const row = +e.target.dataset.row;
+      const field = e.target.dataset.field;
+      draft.characteristics[row][field] = e.target.value;
+      if(field==='specification' || field==='tolerance'){
+        recomputeMinMax(row);
+      }
+    });
+  });
+  document.querySelectorAll('.char-table input[data-sample-idx]').forEach(inp=>{
+    inp.addEventListener('input', e=>{
+      const row = +e.target.dataset.row;
+      const s = +e.target.dataset.sampleIdx;
+      draft.characteristics[row].samples[s] = e.target.value;
+      // live OOS highlight without full re-render
+      const c = draft.characteristics[row];
+      const oos = isOOS(e.target.value, c.min, c.max);
+      e.target.closest('td').classList.toggle('oos', oos);
+    });
+  });
+  document.querySelectorAll('[data-remove-row]').forEach(btn=>{
+    btn.addEventListener('click', e=>{
+      const row = +e.target.dataset.removeRow;
+      if(draft.characteristics.length<=1){ alert("A report needs at least one characteristic."); return; }
+      draft.characteristics.splice(row,1);
+      render();
+    });
+  });
+
+  const addCharRow = document.getElementById('addCharRow');
+  if(addCharRow) addCharRow.addEventListener('click', ()=>{
+    draft.characteristics.push({
+      slNo: draft.characteristics.length+1, characteristics:"", specification:"", tolerance:"", min:"", max:"", equipment:"",
+      samples:["","","","",""], remarks:"", locked:false
+    });
+    render();
+  });
+  const addSampleCol = document.getElementById('addSampleCol');
+  if(addSampleCol) addSampleCol.addEventListener('click', ()=>{
+    if(draft.sampleCols<5){ draft.sampleCols++; render(); }
+  });
+
+  const holdBtn = document.getElementById('holdBtn');
+  if(holdBtn) holdBtn.addEventListener('click', onHold);
+  const saveBtn = document.getElementById('saveInspectionBtn');
+  if(saveBtn) saveBtn.addEventListener('click', onSaveInspection);
+
+  // Report view
+  const backFromReport = document.getElementById('backFromReport');
+  if(backFromReport) backFromReport.addEventListener('click', backFromReportView);
+  const downloadReportExcelBtn = document.getElementById('downloadReportExcelBtn');
+  if(downloadReportExcelBtn) downloadReportExcelBtn.addEventListener('click', ()=> exportReportToExcel(downloadReportExcelBtn.dataset.reportId));
+
+  // Reports (year / month drill-down)
+  document.querySelectorAll('[data-open-year]').forEach(el=>{
+    el.addEventListener('click', ()=>{ reportsYear = +el.dataset.openYear; reportsMonth = null; render(); });
+  });
+  document.querySelectorAll('[data-open-month]').forEach(el=>{
+    el.addEventListener('click', ()=>{ reportsMonth = +el.dataset.openMonth; render(); });
+  });
+  document.querySelectorAll('[data-crumb]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const c = el.dataset.crumb;
+      if(c==='years'){ reportsYear = null; reportsMonth = null; }
+      else if(c==='months'){ reportsMonth = null; }
+      render();
+    });
+  });
+  document.querySelectorAll('[data-open-report]').forEach(el=>{
+    el.addEventListener('click', ()=> openReport(el.dataset.openReport, { view:'reports', year: reportsYear, month: reportsMonth }));
+  });
+}
+
+function renderGrnTableOnly(){
+  // lightweight refresh of just the table for smooth typing in the search box
+  const filtered = grnItems.filter(g=>{
+    if(grnFilter.status!=='all' && g.status!==grnFilter.status) return false;
+    if(grnFilter.q){
+      const q = grnFilter.q.toLowerCase();
+      if(!(g.partNo||"").toLowerCase().includes(q) && !(g.partName||"").toLowerCase().includes(q) && !(g.grnNo||"").toLowerCase().includes(q)) return false;
+    }
+    return true;
+  }).slice().sort((a,b)=> new Date(b.createdAt)-new Date(a.createdAt));
+  const panels = document.querySelectorAll('section.panel');
+  if(panels[2]) panels[2].querySelector('.panel-body').innerHTML = `${filtered.length ? `<div class="grn-hint" style="margin:12px 14px 0;">Double-click a row to open its inspection report. <span class="tag-known">Recorded</span> parts reuse a saved template; <span class="tag-new">First-time</span> parts don't have one yet.</div>` : ''}${renderGrnTable(filtered)}`;
+  document.querySelectorAll('[data-open-grn]').forEach(el=>{
+    el.addEventListener('dblclick', ()=> openInspection(el.dataset.openGrn));
+  });
+  bindGrnCheckboxes();
+}
+
+/* ---------------------------------------------------------------------
+   GRN FILE UPLOAD (daily Excel / CSV import)
+--------------------------------------------------------------------- */
+function normHeader(h){ return String(h||"").trim().toLowerCase(); }
+function buildHeaderIndex(row){
+  const idx = {};
+  Object.keys(row).forEach(k => idx[normHeader(k)] = k);
+  return idx;
+}
+function pickCol(row, idx, names){
+  for(const n of names){ if(idx[n]!==undefined) return row[idx[n]]; }
+  return "";
+}
+function extractAfterHash(text){
+  const s = String(text||"").trim();
+  const m = s.match(/#\s*(\S+)/);
+  return m ? m[1] : s;
+}
+function parseLeadingNumber(val){
+  if(typeof val === 'number') return val;
+  const m = String(val||"").match(/-?\d+(\.\d+)?/);
+  return m ? parseFloat(m[0]) : "";
+}
+
+async function handleGrnFileUpload(e){
+  const file = e.target.files && e.target.files[0];
+  if(!file) return;
+  grnUploadMessage = "Reading file…";
+  render();
+
+  try{
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array' });
+    const sheet = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+
+    if(rows.length===0){
+      grnUploadMessage = "That file has no rows to import.";
+      render();
+      return;
+    }
+
+    const idx = buildHeaderIndex(rows[0]);
+    let imported = 0, skippedInvalid = 0;
+
+    rows.forEach(row=>{
+      const partNo = String(pickCol(row, idx, ['item','part no','part no.','part number'])||"").trim();
+      if(!partNo){ skippedInvalid++; return; }
+
+      const transactionRaw = String(pickCol(row, idx, ['transaction'])||"").trim();
+      const invTransRaw = String(pickCol(row, idx, ['inventory transaction'])||"").trim();
+      const grnNo = extractAfterHash(invTransRaw) || invTransRaw;
+      const poNo = extractAfterHash(transactionRaw);
+      const transactionQty = parseLeadingNumber(pickCol(row, idx, ['transaction quantity','transaction qty','qty']));
+      const location = String(pickCol(row, idx, ['location'])||"").trim();
+      const specification = String(pickCol(row, idx, ['specification','spec'])||"").trim();
+
+      const master = partMaster[partNo];
+      grnItems.push({
+        id: uid(),
+        partNo,
+        partName: master ? master.partName : "",
+        location,
+        grnNo,
+        date: todayISO(),
+        supplier: "",
+        poNo,
+        specification,
+        transactionItem: transactionRaw,
+        inventoryTransaction: invTransRaw,
+        transactionQty,
+        uploadedBy: currentUser,
+        status: "Pending",
+        reportId: null,
+        createdAt: new Date().toISOString()
+      });
+      imported++;
+    });
+
+    await saveGrn();
+
+    // make sure the freshly imported Pending items are visible immediately
+    grnFilter.status = 'all';
+    grnFilter.q = '';
+
+    const parts = [`Added ${imported} line item${imported===1?'':'s'} to the GRN Queue.`];
+    if(skippedInvalid) parts.push(`Skipped ${skippedInvalid} row(s) missing a part number.`);
+    grnUploadMessage = parts.join(' ');
+  }catch(err){
+    grnUploadMessage = "Could not read that file — please upload a .xlsx or .csv export in the standard GRN format.";
+  }
+  render();
+}
+
+/* ---------------------------------------------------------------------
+   ACTIONS
+--------------------------------------------------------------------- */
+async function onGrnSubmit(e){
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const item = {
+    id: uid(),
+    partNo: (fd.get('partNo')||"").trim(),
+    partName: (fd.get('partName')||"").trim(),
+    location: (fd.get('location')||"").trim(),
+    grnNo: (fd.get('grnNo')||"").trim(),
+    date: fd.get('date'),
+    supplier: (fd.get('supplier')||"").trim(),
+    poNo: (fd.get('poNo')||"").trim(),
+    specification: (fd.get('specification')||"").trim(),
+    transactionItem: (fd.get('transactionItem')||"").trim(),
+    inventoryTransaction: (fd.get('inventoryTransaction')||"").trim(),
+    transactionQty: fd.get('transactionQty') ? +fd.get('transactionQty') : "",
+    uploadedBy: (fd.get('uploadedBy')||"").trim(),
+    status: "Pending",
+    reportId: null,
+    createdAt: new Date().toISOString()
+  };
+  grnItems.push(item);
+  await saveGrn();
+  render();
+}
+
+async function onHold(){
+  if(!draft) return;
+  const g = grnItems.find(x=>x.id===draft.grnId);
+  if(g){
+    g.status = "Hold";
+    if(draft.partName) g.partName = draft.partName;
+    if(draft.supplier) g.supplier = draft.supplier;
+    await saveGrn();
+  }
+  draft = null;
+  setView('grn');
+}
+
+async function onSaveInspection(){
+  if(!draft) return;
+  if(!draft.irNo){ alert("Please enter the GRN / IR No. before saving."); return; }
+  if(!draft.partName){ alert("Please enter the part name before saving."); return; }
+  if(!draft.inspectedBy){ alert("Please enter who inspected this part."); return; }
+  const incomplete = draft.characteristics.some(c=>!c.characteristics);
+  if(incomplete){ alert("Every characteristic needs a name before saving."); return; }
+
+  const reportId = partKey(draft.irNo, draft.partNo);
+  const existingIdx = reports.findIndex(r=>r.id===reportId);
+  const reportRecord = {
+    id: reportId,
+    grnId: draft.grnId,
+    irNo: draft.irNo,
+    partNo: draft.partNo,
+    partName: draft.partName,
+    date: draft.date,
+    supplier: draft.supplier,
+    poNo: draft.poNo,
+    qty: draft.qty,
+    characteristics: draft.characteristics.map(c=>({
+      slNo:c.slNo, characteristics:c.characteristics, specification:c.specification, tolerance:c.tolerance,
+      min:c.min, max:c.max, equipment:c.equipment, samples:c.samples.slice(0,draft.sampleCols), remarks:c.remarks
+    })),
+    overallRemarks: draft.overallRemarks,
+    result: draft.result,
+    inspectedBy: draft.inspectedBy,
+    savedAt: new Date().toISOString()
+  };
+  if(existingIdx>=0) reports[existingIdx] = reportRecord; else reports.push(reportRecord);
+  await saveReports();
+
+  // update / create part master template (spec/tolerance/min/max/equipment only — no sample data)
+  partMaster[draft.partNo] = {
+    partName: draft.partName,
+    characteristics: draft.characteristics.map(c=>({
+      slNo:c.slNo, characteristics:c.characteristics, specification:c.specification, tolerance:c.tolerance,
+      min:c.min, max:c.max, equipment:c.equipment
+    }))
+  };
+  await savePartMaster();
+
+  const g = grnItems.find(x=>x.id===draft.grnId);
+  if(g){
+    g.status = "Completed";
+    g.reportId = reportId;
+    g.partName = draft.partName;
+    g.supplier = draft.supplier;
+  }
+  await saveGrn();
+
+  draft = null;
+  openReport(reportId);
+}
+
+/* ---------------------------------------------------------------------
+   GLOBAL SEARCH (available from every window)
+--------------------------------------------------------------------- */
+function computeGlobalSearchResults(q){
+  const term = q.trim().toLowerCase();
+  if(!term) return [];
+  const results = [];
+
+  grnItems.forEach(g=>{
+    const hay = `${g.partNo} ${g.partName} ${g.grnNo} ${g.location} ${g.poNo}`.toLowerCase();
+    if(hay.includes(term)){
+      results.push({ type:'grn', id:g.id, partNo:g.partNo, partName:g.partName, grnNo:g.grnNo, status:g.status });
+    }
+  });
+  reports.forEach(r=>{
+    const hay = `${r.partNo} ${r.partName} ${r.irNo} ${r.inspectedBy}`.toLowerCase();
+    if(hay.includes(term)){
+      results.push({ type:'report', id:r.id, partNo:r.partNo, partName:r.partName, irNo:r.irNo, result:r.result, inspectedBy:r.inspectedBy });
+    }
+  });
+  return results.slice(0, 10);
+}
+
+function renderGlobalSearchResults(q){
+  const box = document.getElementById('globalSearchResults');
+  if(!box) return;
+  if(!q.trim()){ box.style.display='none'; box.innerHTML=''; return; }
+
+  const results = computeGlobalSearchResults(q);
+  if(results.length===0){
+    box.innerHTML = `<div class="sr-empty">No matches for "${esc(q)}"</div>`;
+    box.style.display = 'block';
+    return;
+  }
+
+  box.innerHTML = results.map(r=>{
+    if(r.type==='grn'){
+      return `<div class="sr-item" data-sr-grn="${r.id}">
+        <span class="sr-main"><span class="mono">${esc(r.partNo)}</span> — ${esc(r.partName||'Unnamed part')} <span style="color:var(--muted);">· GRN ${esc(r.grnNo)}</span></span>
+        <span class="badge ${r.status}">${r.status}</span>
+      </div>`;
+    }
+    return `<div class="sr-item" data-sr-report="${r.id}">
+      <span class="sr-main"><span class="mono">${esc(r.irNo)}</span> — ${esc(r.partNo)} <span style="color:var(--muted);">${esc(r.partName||'')}</span></span>
+      <span class="badge ${r.result}">${r.result}</span>
+    </div>`;
+  }).join('');
+  box.style.display = 'block';
+
+  box.querySelectorAll('[data-sr-grn]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      openInspection(el.dataset.srGrn);
+      hideGlobalSearch(true);
+    });
+  });
+  box.querySelectorAll('[data-sr-report]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      openReport(el.dataset.srReport, { view });
+      hideGlobalSearch(true);
+    });
+  });
+}
+
+function hideGlobalSearch(clearText){
+  const input = document.getElementById('globalSearch');
+  const box = document.getElementById('globalSearchResults');
+  if(clearText && input) input.value = '';
+  if(box){ box.style.display = 'none'; box.innerHTML = ''; }
+}
+
+function initGlobalSearch(){
+  const input = document.getElementById('globalSearch');
+  if(!input) return;
+  input.addEventListener('input', (e)=> renderGlobalSearchResults(e.target.value));
+  input.addEventListener('focus', (e)=>{ if(e.target.value.trim()) renderGlobalSearchResults(e.target.value); });
+  input.addEventListener('keydown', (e)=>{
+    if(e.key==='Escape'){ hideGlobalSearch(true); input.blur(); }
+    if(e.key==='Enter'){
+      const first = document.querySelector('#globalSearchResults .sr-item');
+      if(first) first.click();
+    }
+  });
+  document.addEventListener('click', (e)=>{
+    if(!e.target.closest('.global-search')) hideGlobalSearch(false);
+    if(!e.target.closest('.dropdown')) closeAllDropdownMenus();
+  });
+
+  const exportBtn = document.getElementById('exportDataBtn');
+  const importBtn = document.getElementById('importDataBtn');
+  const importInput = document.getElementById('importFileInput');
+  if(exportBtn) exportBtn.addEventListener('click', exportData);
+  if(importBtn && importInput) importBtn.addEventListener('click', ()=> importInput.click());
+  if(importInput) importInput.addEventListener('change', handleImportFile);
+}
+
+/* ---------------------------------------------------------------------
+   INIT
+--------------------------------------------------------------------- */
+(async function init(){
+  initGlobalSearch();
+  await loadAll();
+  render();
+})();
+</script>
+</body>
+</html>
